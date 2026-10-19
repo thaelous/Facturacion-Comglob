@@ -1950,6 +1950,32 @@ export default function App() {
         const conceptoMatch = fullText.match(/(?:concepto|descripci[oó]n)\s*[:\-#]?\s*([^\n\r]+)/i);
         descripcion = conceptoMatch ? conceptoMatch[1].trim() : 'Venta / Servicios';
 
+        // Detección de Orden de Compra (OC) en la Descripción / Conceptos de los ítems de la factura
+        if (!ordenDeCompra) {
+          const itemOcMatch = descripcion.match(/(?:orden\s+de\s+compra|orden\s+compra|\bo[\.\/\s]?c\.?|\bo\.c\.?|\bp[\.\/]?o\.?)\s*(?:#|n[oú]m(?:\.|ero)?|n°|no\.?)?\s*[:\-\#]?\s*([A-Za-z0-9_\-\/]{2,35})/i);
+          if (itemOcMatch && itemOcMatch[1]) {
+            const cand = itemOcMatch[1].trim().replace(/^[#:\-\s]+|[#:\-\s]+$/g, '');
+            if (cand && !stopWords.test(cand)) {
+              ordenDeCompra = cand;
+            }
+          }
+        }
+        if (!ordenDeCompra) {
+          for (let i = 0; i < allLines.length; i++) {
+            const line = allLines[i];
+            if (/^(?:conceptos|descripcion|descripciones|items|partidas)\b/i.test(line) || i < 20) {
+              const lineOcMatch = line.match(/(?:orden\s+de\s+compra|orden\s+compra|\bo[\.\/\s]?c\.?|\bo\.c\.?|\bp[\.\/]?o\.?)\s*(?:#|n[oú]m(?:\.|ero)?|n°|no\.?)?\s*[:\-\#]?\s*([A-Za-z0-9_\-\/]{2,35})/i);
+              if (lineOcMatch && lineOcMatch[1]) {
+                const cand = lineOcMatch[1].trim().replace(/^[#:\-\s]+|[#:\-\s]+$/g, '');
+                if (cand && !stopWords.test(cand)) {
+                  ordenDeCompra = cand;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
         // Fecha
         const fechaMatch = fullText.match(/(?:fecha\s+y\s+hora\s+de\s+emisi[oó]n\s+(?:de\s+CFDI|del\s+CFDI)?|fecha\s+de\s+emisi[oó]n|fecha)\s*[:\s]*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}\/[0-9]{2}\/[0-9]{4})/i);
         if (fechaMatch) {
