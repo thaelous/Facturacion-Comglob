@@ -49,6 +49,8 @@
 
   <!-- SheetJS (XLSX) CDN -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS CDN para exportación estilizada profesional -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
   <!-- Chart.js CDN for Mountain / Area Chart -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -505,7 +507,7 @@
         <div class="p-4 border-b border-slate-800 flex flex-col gap-3">
           
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <h2 class="text-base font-bold text-white flex items-center gap-2">
                 <i data-lucide="table" class="w-4 h-4 text-emerald-400"></i>
                 <span>Tabla de Facturas y Complementos</span>
@@ -513,6 +515,15 @@
               <span id="tableCountBadge" class="px-2.5 py-0.5 bg-slate-800 text-slate-300 rounded-full text-xs font-semibold">
                 0 registros
               </span>
+              <button
+                type="button"
+                id="exportFilteredExcelBtn"
+                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-emerald-950 cursor-pointer whitespace-nowrap"
+                title="Exportar registros actuales de la vista filtrada a Excel"
+              >
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Exportar Vista Filtrada (Excel)</span>
+              </button>
             </div>
 
             <!-- Grupo Buscador, Botón Atención Urgente y Botón Facturas con Problema -->
@@ -3692,29 +3703,133 @@
       reader.readAsBinaryString(file);
     });
 
-    // 12. EXPORTACIÓN A EXCEL
-    document.getElementById('exportExcelBtn').addEventListener('click', () => {
+    // 12. EXPORTACIÓN A EXCEL (EXCELJS - ESTILO PREMIUM, ORDEN CRONOLÓGICO, FECHA DE EMISIÓN)
+    const exportInvoicesToExcel = async (listToExport, filename) => {
+      try {
+        if (!window.ExcelJS) {
+          alert('ExcelJS no está cargado. Verifique su conexión a internet.');
+          return;
+        }
+
+        // Orden cronológico (más antiguas primero)
+        const sorted = [...listToExport].sort((a, b) => {
+          const dateA = a.fecha_emision || '1900-01-01';
+          const dateB = b.fecha_emision || '1900-01-01';
+          if (dateA !== dateB) return dateA.localeCompare(dateB);
+          return String(a.numero_factura).localeCompare(String(b.numero_factura), undefined, { numeric: true });
+        });
+
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'Sistema de Control y Cobranza CFDI';
+        const sheet = workbook.addWorksheet('Facturas');
+
+        sheet.columns = [
+          { header: 'Folio', key: 'folio', width: 14 },
+          { header: 'Fecha de Emisión', key: 'fecha_emision', width: 18 },
+          { header: 'Empresa / Receptor', key: 'empresa', width: 28 },
+          { header: 'Orden de Compra', key: 'orden_de_compra', width: 18 },
+          { header: 'Concepto', key: 'concepto', width: 35 },
+          { header: 'Precio Unitario', key: 'precio_unitario', width: 16 },
+          { header: 'Monto Total', key: 'monto_total', width: 16 },
+          { header: 'Fecha Probable de Pago', key: 'fecha_pago', width: 20 },
+          { header: 'Estatus', key: 'estatus', width: 16 },
+          { header: 'NOTAS / Complemento', key: 'notas', width: 25 },
+        ];
+
+        // Cabecera oscura elegante (#1E293B) con letra blanca en negrita
+        const headerRow = sheet.getRow(1);
+        headerRow.height = 28;
+        headerRow.font = { name: 'Inter', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+        headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+
+        sorted.forEach((i, idx) => {
+          const rowData = {
+            folio: i.numero_factura || '',
+            fecha_emision: i.fecha_emision || '',
+            empresa: i.empresa || '',
+            orden_de_compra: i.orden_de_compra || '',
+            concepto: i.concepto || '',
+            precio_unitario: Number(i.precio_unitario) || 0,
+            monto_total: Number(i.monto_total) || 0,
+            fecha_pago: i.fecha_probable_pago || '',
+            estatus: i.estatus || '',
+            notas: i.complemento || '',
+          };
+          const row = sheet.addRow(rowData);
+          row.height = 22;
+
+          const isEven = idx % 2 === 1;
+          const bgArgb = isEven ? 'FFF8FAFC' : 'FFFFFFFF'; // Zebra striping #F8FAFC
+
+          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            cell.font = { name: 'Inter', size: 10, color: { argb: 'FF0F172A' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+            };
+
+            // Alineación y formato contable
+            if ([1, 2, 4, 8, 9].includes(colNumber)) {
+              cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            } else if ([6, 7].includes(colNumber)) {
+              cell.alignment = { vertical: 'middle', horizontal: 'right' };
+              cell.numFmt = '"$"#,##0.00';
+            } else {
+              cell.alignment = { vertical: 'middle', horizontal: 'left' };
+            }
+          });
+        });
+
+        // Ancho automático de columnas
+        sheet.columns.forEach((column) => {
+          let maxLength = 12;
+          column.eachCell?.({ includeEmpty: true }, (cell) => {
+            const valStr = cell.value ? cell.value.toString() : '';
+            if (valStr.length > maxLength) {
+              maxLength = valStr.length;
+            }
+          });
+          column.width = Math.max(maxLength + 4, 14);
+        });
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error('Error exporting ExcelJS:', err);
+        alert('Hubo un error al generar el archivo Excel.');
+      }
+    };
+
+    document.getElementById('exportExcelBtn').addEventListener('click', async () => {
       if (invoices.length === 0) {
         alert('No hay facturas para exportar.');
         return;
       }
+      await exportInvoicesToExcel(invoices, `Control_Cobranza_${toLocalDateString(new Date())}.xlsx`);
+    });
 
-      const rows = invoices.map(i => ({
-        '1. Folio': i.numero_factura,
-        '2. Empresa / Receptor': i.empresa,
-        '3. Orden de Compra': i.orden_de_compra,
-        '4. Concepto': i.concepto,
-        '5. Precio Unitario': i.precio_unitario,
-        '6. Monto Total': i.monto_total,
-        '7. Fecha Probable de Pago': i.fecha_probable_pago,
-        '8. Estatus': i.estatus,
-        '9. NOTAS': i.complemento
-      }));
-
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Facturas');
-      XLSX.writeFile(wb, `Control_Cobranza_${toLocalDateString(new Date())}.xlsx`);
+    document.getElementById('exportFilteredExcelBtn').addEventListener('click', async () => {
+      const filtered = getFilteredInvoices();
+      if (filtered.length === 0) {
+        alert('No hay registros visibles en la vista filtrada para exportar.');
+        return;
+      }
+      const activeEmpresa = document.getElementById('tableEmpresaFilter')?.value || 'todas';
+      const activeStatus = document.getElementById('tableStatusFilter')?.value || 'todos';
+      const filterSuffix = activeEmpresa !== 'todas' ? `_${activeEmpresa.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+      const statusSuffix = activeStatus !== 'todos' ? `_${activeStatus}` : '';
+      const filename = `Reporte_Filtrado_Facturacion${filterSuffix}${statusSuffix}_${toLocalDateString(new Date())}.xlsx`;
+      await exportInvoicesToExcel(filtered, filename);
     });
 
     // 13. SINCRONIZACIÓN DE SCROLLBAR SUPERIOR DUAL

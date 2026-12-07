@@ -56,6 +56,7 @@ import {
 } from 'firebase/firestore';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import ChartJS from 'chart.js/auto';
 
 // Firebase Config
@@ -2483,29 +2484,127 @@ export default function App() {
     reader.readAsBinaryString(file);
   };
 
-  // Export to Excel
-  const handleExportExcel = () => {
+  // Export to Excel (All invoices, chronological, premium design)
+  const handleExportExcel = async () => {
     if (invoices.length === 0) {
       alert('No hay facturas registradas para exportar.');
       return;
     }
+    await exportInvoicesToExcel(invoices, `Control_Cobranza_CFDI_${toLocalDateString(new Date())}.xlsx`);
+  };
 
-    const rows = invoices.map((i) => ({
-      '1. Folio': i.numero_factura,
-      '2. Empresa / Receptor': i.empresa,
-      '3. Orden de Compra': i.orden_de_compra,
-      '4. Concepto': i.concepto,
-      '5. Precio Unitario': i.precio_unitario,
-      '6. Monto Total': i.monto_total,
-      '7. Fecha Probable de Pago': i.fecha_probable_pago,
-      '8. Estatus': i.estatus,
-      '9. NOTAS': i.complemento
-    }));
+  // Export Filtered View to Excel (Respecting current active filters, chronological, premium design)
+  const handleExportFilteredExcel = async () => {
+    if (displayInvoices.length === 0) {
+      alert('No hay registros visibles en la vista filtrada para exportar.');
+      return;
+    }
+    const filterSuffix = tableEmpresaFilter !== 'todas' ? `_${tableEmpresaFilter.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+    const statusSuffix = tableStatusFilter !== 'todos' ? `_${tableStatusFilter}` : '';
+    const filename = `Reporte_Filtrado_Facturacion${filterSuffix}${statusSuffix}_${toLocalDateString(new Date())}.xlsx`;
+    await exportInvoicesToExcel(displayInvoices, filename);
+  };
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Facturas');
-    XLSX.writeFile(wb, `Control_Cobranza_CFDI_${toLocalDateString(new Date())}.xlsx`);
+  // Shared ExcelJS Export Helper with Chronological Sorting, Explicit Emission Date, and Premium Styling
+  const exportInvoicesToExcel = async (listToExport: any[], filename: string) => {
+    try {
+      // 1. Orden cronológico (más antiguas primero)
+      const sorted = [...listToExport].sort((a, b) => {
+        const dateA = a.fecha_emision || '1900-01-01';
+        const dateB = b.fecha_emision || '1900-01-01';
+        if (dateA !== dateB) return dateA.localeCompare(dateB);
+        return String(a.numero_factura).localeCompare(String(b.numero_factura), undefined, { numeric: true });
+      });
+
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = 'Sistema de Control y Cobranza CFDI';
+      const sheet = workbook.addWorksheet('Facturas');
+
+      sheet.columns = [
+        { header: 'Folio', key: 'folio', width: 14 },
+        { header: 'Fecha de Emisión', key: 'fecha_emision', width: 18 },
+        { header: 'Empresa / Receptor', key: 'empresa', width: 28 },
+        { header: 'Orden de Compra', key: 'orden_de_compra', width: 18 },
+        { header: 'Concepto', key: 'concepto', width: 35 },
+        { header: 'Precio Unitario', key: 'precio_unitario', width: 16 },
+        { header: 'Monto Total', key: 'monto_total', width: 16 },
+        { header: 'Fecha Probable de Pago', key: 'fecha_pago', width: 20 },
+        { header: 'Estatus', key: 'estatus', width: 16 },
+        { header: 'NOTAS / Complemento', key: 'notas', width: 25 },
+      ];
+
+      // Cabecera oscura elegante (#1E293B) con letra blanca en negrita
+      const headerRow = sheet.getRow(1);
+      headerRow.height = 28;
+      headerRow.font = { name: 'Inter', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+      headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      sorted.forEach((i, idx) => {
+        const rowData = {
+          folio: i.numero_factura || '',
+          fecha_emision: i.fecha_emision || '',
+          empresa: i.empresa || '',
+          orden_de_compra: i.orden_de_compra || '',
+          concepto: i.concepto || '',
+          precio_unitario: Number(i.precio_unitario) || 0,
+          monto_total: Number(i.monto_total) || 0,
+          fecha_pago: i.fecha_probable_pago || '',
+          estatus: i.estatus || '',
+          notas: i.complemento || '',
+        };
+        const row = sheet.addRow(rowData);
+        row.height = 22;
+
+        const isEven = idx % 2 === 1;
+        const bgArgb = isEven ? 'FFF8FAFC' : 'FFFFFFFF'; // Zebra striping #F8FAFC
+
+        row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+          cell.font = { name: 'Inter', size: 10, color: { argb: 'FF0F172A' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
+
+          // Alineación y formatos
+          if ([1, 2, 4, 8, 9].includes(colNumber)) {
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          } else if ([6, 7].includes(colNumber)) {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.numFmt = '"$"#,##0.00';
+          } else {
+            cell.alignment = { vertical: 'middle', horizontal: 'left' };
+          }
+        });
+      });
+
+      // Ancho automático de columnas
+      sheet.columns.forEach((column) => {
+        let maxLength = 12;
+        column.eachCell?.({ includeEmpty: true }, (cell) => {
+          const valStr = cell.value ? cell.value.toString() : '';
+          if (valStr.length > maxLength) {
+            maxLength = valStr.length;
+          }
+        });
+        column.width = Math.max(maxLength + 4, 14);
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting Excel:', err);
+      alert('Hubo un error al generar el archivo Excel.');
+    }
   };
 
   // Add client in modal
@@ -3022,12 +3121,21 @@ export default function App() {
           {/* Barra de herramientas superior con FILTRADO AVANZADO */}
           <div className="p-4 border-b border-slate-800 flex flex-col gap-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <TableIcon className="w-4 h-4 text-emerald-400" />
                 <h2 className="text-base font-bold text-white">Tabla de Facturas y Complementos</h2>
                 <span className="px-2.5 py-0.5 bg-slate-800 text-slate-300 rounded-full text-xs font-semibold">
                   {displayInvoices.length} de {invoices.length} registros
                 </span>
+                <button
+                  type="button"
+                  onClick={handleExportFilteredExcel}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-emerald-950 cursor-pointer whitespace-nowrap"
+                  title="Exportar registros actuales de la vista filtrada a Excel"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Exportar Vista Filtrada (Excel)</span>
+                </button>
               </div>
 
               {/* Grupo Buscador, Botón Atención Urgente y Botón Facturas con Problema */}
