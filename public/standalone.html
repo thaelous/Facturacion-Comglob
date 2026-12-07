@@ -501,7 +501,7 @@
       </div>
 
       <!-- ==================== TABLA DE CONTROL DE COBRANZA ==================== -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col w-full">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-visible flex flex-col w-full">
         
         <!-- Barra de herramientas superior con FILTRADO AVANZADO -->
         <div class="p-4 border-b border-slate-800 flex flex-col gap-3">
@@ -619,7 +619,7 @@
                   <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
                 </button>
 
-                <div id="statusDropdownMenu" class="hidden absolute left-0 top-10 z-50 w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2">
+                <div id="statusDropdownMenu" class="hidden absolute left-0 top-10 z-[9999] w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2">
                   <div class="flex items-center justify-between pb-2 border-b border-slate-800 text-xs font-bold text-white">
                     <span>Filtrar por Estatus</span>
                     <div class="flex items-center gap-2">
@@ -1335,6 +1335,9 @@
 
     // 2. SINCRONIZACIÓN EN TIEMPO REAL CON FIRESTORE
     function initListeners() {
+      if (typeof renderStatusDropdownCheckboxes === 'function') {
+        renderStatusDropdownCheckboxes();
+      }
       onSnapshot(collection(db, 'invoices'), async (snapshot) => {
         const items = [];
         snapshot.forEach((docSnap) => {

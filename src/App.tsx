@@ -3113,7 +3113,7 @@ export default function App() {
         </div>
 
         {/* TABLA DE CONTROL DE COBRANZA (ANCHO COMPLETO + FILTRADO AVANZADO) */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col w-full">
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-visible flex flex-col w-full">
           
           {/* Barra de herramientas superior con FILTRADO AVANZADO */}
           <div className="p-4 border-b border-slate-800 flex flex-col gap-3">
@@ -3285,7 +3285,7 @@ export default function App() {
                   </button>
 
                   {showStatusDropdown && (
-                    <div className="absolute left-0 top-10 z-50 w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2 animate-fadeIn">
+                    <div className="absolute left-0 top-10 z-[9999] w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2 animate-fadeIn">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-xs font-bold text-white">
                         <span>Filtrar por Estatus</span>
                         <div className="flex items-center gap-2">
