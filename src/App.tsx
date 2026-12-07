@@ -1179,11 +1179,7 @@ export default function App() {
 
       // 2. Status filter
       if (tableStatusFilter !== 'todos') {
-        if (tableStatusFilter === 'Complemento') {
-          if (inv.estatus !== 'Complemento' && inv.monto_total > 0) return false;
-        } else {
-          if (inv.estatus !== tableStatusFilter) return false;
-        }
+        if (inv.estatus !== tableStatusFilter) return false;
       }
 
       // 3. Hide complementos filter

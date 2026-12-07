@@ -1999,11 +1999,7 @@
         }
 
         if (statusFilter !== 'todos') {
-          if (statusFilter === 'Complemento') {
-            if (inv.estatus !== 'Complemento' && inv.monto_total > 0) return false;
-          } else {
-            if (inv.estatus !== statusFilter) return false;
-          }
+          if (inv.estatus !== statusFilter) return false;
         }
 
         if (hideComplementos) {
