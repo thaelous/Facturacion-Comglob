@@ -603,26 +603,49 @@
                 </div>
               </div>
 
-              <!-- Filtro rápido por Estatus -->
-              <div class="flex items-center gap-2 flex-wrap">
+              <!-- Filtro rápido por Estatus Múltiple -->
+              <div class="relative flex items-center gap-2 flex-wrap">
                 <span class="text-slate-400 font-semibold flex items-center gap-1">
                   <i data-lucide="list-filter" class="w-3.5 h-3.5 text-emerald-400"></i>
                   <span>Estatus:</span>
                 </span>
-                <select 
-                  id="statusFilterSelect" 
-                  class="bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                
+                <button
+                  type="button"
+                  id="statusDropdownToggleBtn"
+                  class="px-3 py-1.5 bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-xl hover:border-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer flex items-center gap-2 shadow-sm"
                 >
-                  <option value="todos">Todos los estatus</option>
-                  <option value="Generado">Generado</option>
-                  <option value="Procedimiento parcial">Procedimiento parcial</option>
-                  <option value="Problema">Problema</option>
-                  <option value="Procedimiento terminado">Procedimiento terminado</option>
-                  <option value="Cancelada">Cancelada</option>
-                  <option value="Pagada sin complemento">Pagada sin complemento</option>
-                  <option value="Finalizado">Finalizado</option>
-                  <option value="Complemento">Complemento ($0.00)</option>
-                </select>
+                  <span id="statusDropdownToggleLabel">Todos los estatus</span>
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                </button>
+
+                <div id="statusDropdownMenu" class="hidden absolute left-0 top-10 z-50 w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between pb-2 border-b border-slate-800 text-xs font-bold text-white">
+                    <span>Filtrar por Estatus</span>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        id="statusSelectAllBtn"
+                        class="text-[11px] text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Todos
+                      </button>
+                      <span class="text-slate-600">|</span>
+                      <button
+                        type="button"
+                        id="statusClearAllBtn"
+                        class="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                      >
+                        Limpiar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1" id="statusCheckboxList">
+                    <!-- Populated by JS -->
+                  </div>
+                </div>
+              </div>
 
                 <!-- BOTÓN OCULTAR COMPLEMENTOS -->
                 <button 
@@ -1253,6 +1276,7 @@
     let clients = [];
     let activePeriod = 'todo';
     let tableEmpresaFilter = 'todas';
+    let tableSelectedStatuses = [];
     let hideComplementos = false;
     let empresaSearchTerm = '';
     let calCurrentMonth = new Date().getMonth();
@@ -1998,8 +2022,8 @@
           if (!matchSearch) return false;
         }
 
-        if (statusFilter !== 'todos') {
-          if (inv.estatus !== statusFilter) return false;
+        if (tableSelectedStatuses.length > 0) {
+          if (!tableSelectedStatuses.includes(inv.estatus)) return false;
         }
 
         if (hideComplementos) {
@@ -3821,9 +3845,8 @@
         return;
       }
       const activeEmpresa = document.getElementById('tableEmpresaFilter')?.value || 'todas';
-      const activeStatus = document.getElementById('tableStatusFilter')?.value || 'todos';
       const filterSuffix = activeEmpresa !== 'todas' ? `_${activeEmpresa.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
-      const statusSuffix = activeStatus !== 'todos' ? `_${activeStatus}` : '';
+      const statusSuffix = tableSelectedStatuses.length > 0 ? `_${tableSelectedStatuses.join('-')}` : '';
       const filename = `Reporte_Filtrado_Facturacion${filterSuffix}${statusSuffix}_${toLocalDateString(new Date())}.xlsx`;
       await exportInvoicesToExcel(filtered, filename);
     });
@@ -3978,8 +4001,9 @@
 
     document.getElementById('clearTableFiltersBtn').addEventListener('click', () => {
       document.getElementById('searchInvoiceInput').value = '';
-      const sFilterEl = document.getElementById('statusFilterSelect') || document.getElementById('filterStatusSelect');
-      if (sFilterEl) sFilterEl.value = 'todos';
+      tableSelectedStatuses = [];
+      renderStatusDropdownCheckboxes();
+      updateStatusDropdownLabel();
       document.getElementById('tableDateStart').value = '';
       document.getElementById('tableDateEnd').value = '';
       tableEmpresaFilter = 'todas';
@@ -3987,6 +4011,87 @@
       updateHideComplementosBtn();
       renderTable();
     });
+
+    // Multiselect Status Dropdown Logic for Standalone
+    const statusesList = [
+      'Generado',
+      'Procedimiento parcial',
+      'Problema',
+      'Procedimiento terminado',
+      'Cancelada',
+      'Pagada sin complemento',
+      'Finalizado',
+      'Complemento'
+    ];
+
+    function renderStatusDropdownCheckboxes() {
+      const container = document.getElementById('statusCheckboxList');
+      if (!container) return;
+      container.innerHTML = statusesList.map(st => {
+        const isChecked = tableSelectedStatuses.includes(st);
+        const labelText = st === 'Complemento' ? 'Complemento ($0.00)' : st;
+        return `
+          <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-800 text-xs text-slate-200 cursor-pointer transition-colors">
+            <input type="checkbox" value="${st}" ${isChecked ? 'checked' : ''} class="status-chk w-4 h-4 rounded bg-slate-950 border-slate-700 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+            <span class="truncate">${labelText}</span>
+          </label>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.status-chk').forEach(chk => {
+        chk.addEventListener('change', (e) => {
+          const val = e.target.value;
+          if (e.target.checked) {
+            if (!tableSelectedStatuses.includes(val)) tableSelectedStatuses.push(val);
+          } else {
+            tableSelectedStatuses = tableSelectedStatuses.filter(s => s !== val);
+          }
+          updateStatusDropdownLabel();
+          renderTable();
+        });
+      });
+    }
+
+    function updateStatusDropdownLabel() {
+      const label = document.getElementById('statusDropdownToggleLabel');
+      if (!label) return;
+      if (tableSelectedStatuses.length === 0) {
+        label.textContent = 'Todos los estatus';
+      } else {
+        label.textContent = `${tableSelectedStatuses.length} seleccionado(s)`;
+      }
+    }
+
+    const statusToggleBtn = document.getElementById('statusDropdownToggleBtn');
+    const statusMenu = document.getElementById('statusDropdownMenu');
+    if (statusToggleBtn && statusMenu) {
+      statusToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        statusMenu.classList.toggle('hidden');
+      });
+      document.addEventListener('click', (e) => {
+        if (!statusMenu.contains(e.target) && !statusToggleBtn.contains(e.target)) {
+          statusMenu.classList.add('hidden');
+        }
+      });
+    }
+
+    document.getElementById('statusSelectAllBtn')?.addEventListener('click', () => {
+      tableSelectedStatuses = [];
+      renderStatusDropdownCheckboxes();
+      updateStatusDropdownLabel();
+      renderTable();
+    });
+
+    document.getElementById('statusClearAllBtn')?.addEventListener('click', () => {
+      tableSelectedStatuses = [];
+      renderStatusDropdownCheckboxes();
+      updateStatusDropdownLabel();
+      renderTable();
+    });
+
+    renderStatusDropdownCheckboxes();
+    updateStatusDropdownLabel();
 
     // Iniciar verificación de sesión
     checkAuth();

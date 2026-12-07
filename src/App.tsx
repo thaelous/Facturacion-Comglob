@@ -422,7 +422,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Table direct advanced filters
-  const [tableStatusFilter, setTableStatusFilter] = useState<string>('todos');
+  const [tableSelectedStatuses, setTableSelectedStatuses] = useState<string[]>([]);
+  const [showStatusDropdown, setShowStatusDropdown] = useState<boolean>(false);
   const [hideComplementos, setHideComplementos] = useState<boolean>(false);
   const [tableDateStart, setTableDateStart] = useState<string>('');
   const [tableDateEnd, setTableDateEnd] = useState<string>('');
@@ -1177,9 +1178,9 @@ export default function App() {
         if (!matches) return false;
       }
 
-      // 2. Status filter
-      if (tableStatusFilter !== 'todos') {
-        if (inv.estatus !== tableStatusFilter) return false;
+      // 2. Status filter (Multiple selection)
+      if (tableSelectedStatuses.length > 0) {
+        if (!tableSelectedStatuses.includes(inv.estatus)) return false;
       }
 
       // 3. Hide complementos filter
@@ -1200,7 +1201,7 @@ export default function App() {
 
       return true;
     });
-  }, [periodFilteredInvoices, searchQuery, tableStatusFilter, tableDateStart, tableDateEnd, tableEmpresaFilter, hideComplementos]);
+  }, [periodFilteredInvoices, searchQuery, tableSelectedStatuses, tableDateStart, tableDateEnd, tableEmpresaFilter, hideComplementos]);
 
   // Metrics calculation
   const metrics = useMemo(() => {
@@ -2496,7 +2497,7 @@ export default function App() {
       return;
     }
     const filterSuffix = tableEmpresaFilter !== 'todas' ? `_${tableEmpresaFilter.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
-    const statusSuffix = tableStatusFilter !== 'todos' ? `_${tableStatusFilter}` : '';
+    const statusSuffix = tableSelectedStatuses.length > 0 ? `_${tableSelectedStatuses.join('-')}` : '';
     const filename = `Reporte_Filtrado_Facturacion${filterSuffix}${statusSuffix}_${toLocalDateString(new Date())}.xlsx`;
     await exportInvoicesToExcel(displayInvoices, filename);
   };
@@ -3263,27 +3264,86 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Filtro rápido por Estatus */}
-                <div className="flex items-center gap-2 flex-wrap">
+                {/* Filtro rápido por Estatus Múltiple */}
+                <div className="relative flex items-center gap-2 flex-wrap">
                   <span className="text-slate-400 font-semibold flex items-center gap-1">
                     <ListFilter className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Estatus:</span>
                   </span>
-                  <select
-                    value={tableStatusFilter}
-                    onChange={(e) => setTableStatusFilter(e.target.value)}
-                    className="bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  
+                  <button
+                    type="button"
+                    onClick={() => setShowStatusDropdown(!showStatusDropdown)}
+                    className="px-3 py-1.5 bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-xl hover:border-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer flex items-center gap-2 shadow-sm"
                   >
-                    <option value="todos">Todos los estatus</option>
-                    <option value="Generado">Generado</option>
-                    <option value="Procedimiento parcial">Procedimiento parcial</option>
-                    <option value="Problema">Problema</option>
-                    <option value="Procedimiento terminado">Procedimiento terminado</option>
-                    <option value="Cancelada">Cancelada</option>
-                    <option value="Pagada sin complemento">Pagada sin complemento</option>
-                    <option value="Finalizado">Finalizado</option>
-                    <option value="Complemento">Complemento ($0.00)</option>
-                  </select>
+                    <span>
+                      {tableSelectedStatuses.length === 0 
+                        ? 'Todos los estatus' 
+                        : `${tableSelectedStatuses.length} seleccionado(s)`}
+                    </span>
+                    <ChevronLeft className={`w-3.5 h-3.5 transition-transform ${showStatusDropdown ? '-rotate-90' : '-rotate-180'}`} />
+                  </button>
+
+                  {showStatusDropdown && (
+                    <div className="absolute left-0 top-10 z-50 w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2 animate-fadeIn">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-xs font-bold text-white">
+                        <span>Filtrar por Estatus</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setTableSelectedStatuses([])}
+                            className="text-[11px] text-emerald-400 hover:underline cursor-pointer"
+                          >
+                            Todos
+                          </button>
+                          <span className="text-slate-600">|</span>
+                          <button
+                            type="button"
+                            onClick={() => setTableSelectedStatuses([])}
+                            className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Limpiar
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        {[
+                          'Generado',
+                          'Procedimiento parcial',
+                          'Problema',
+                          'Procedimiento terminado',
+                          'Cancelada',
+                          'Pagada sin complemento',
+                          'Finalizado',
+                          'Complemento'
+                        ].map((st) => {
+                          const isChecked = tableSelectedStatuses.includes(st);
+                          return (
+                            <label
+                              key={st}
+                              className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-800 text-xs text-slate-200 cursor-pointer transition-colors"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setTableSelectedStatuses([...tableSelectedStatuses, st]);
+                                  } else {
+                                    setTableSelectedStatuses(tableSelectedStatuses.filter(s => s !== st));
+                                  }
+                                }}
+                                className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                              />
+                              <span className="truncate">{st === 'Complemento' ? 'Complemento ($0.00)' : st}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                   {/* BOTÓN OCULTAR COMPLEMENTOS */}
                   <button
@@ -3329,7 +3389,7 @@ export default function App() {
                   onClick={() => {
                     setSearchQuery('');
                     setTableEmpresaFilter('todas');
-                    setTableStatusFilter('todos');
+                    setTableSelectedStatuses([]);
                     setHideComplementos(false);
                     setTableDateStart('');
                     setTableDateEnd('');
@@ -3573,7 +3633,6 @@ export default function App() {
                 )}
               </tbody>
             </table>
-          </div>
         </div>
       </main>
 
